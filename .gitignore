@@ -1,0 +1,8 @@
+# never publish
+prefs.js
+prefs-candidates.txt
+customization-backup-*/
+*.bak
+
+# downloaded at install time
+vendor/

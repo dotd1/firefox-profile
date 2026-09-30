@@ -1,0 +1,66 @@
+:root {
+    --urlbar-min-height: 26px !important;
+    --urlbar-height: 26px !important;
+    --toolbarbutton-inner-padding: 4px !important;
+}
+
+#nav-bar {
+    padding-block: 0 !important;
+    min-height: 0 !important;
+}
+
+#urlbar-container {
+    padding-block: 1px !important;
+}
+
+#urlbar-input {
+    text-align: center !important;
+    font-size: 12px !important;
+}
+
+#urlbar-input-container {
+    position: relative !important;
+}
+
+/* hostname label, centered over the bar */
+#host-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--toolbar-field-color);
+}
+
+/* hide the real text (incl. dimmed path) when unfocused */
+#urlbar[hostonly]:not([focused]) #urlbar-input {
+    opacity: 0 !important;
+}
+
+/* show real URL when focused */
+#urlbar[focused] #host-label {
+    display: none;
+}
+
+/* bar width fits the text, centered in toolbar */
+#urlbar-container[hostwidth] {
+    flex: 0 0 auto !important;
+    width: var(--host-w) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin-inline: auto !important;
+    transition: width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+}
+
+/* remove icons on right side of urlbar */
+#page-action-buttons {
+    display: none !important;
+}
+
+/* expand while editing */
+#urlbar-container[hostwidth]:focus-within {
+    width: min(640px, 70vw) !important;
+}
