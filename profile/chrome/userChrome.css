@@ -64,3 +64,13 @@
 #urlbar-container[hostwidth]:focus-within {
     width: min(640px, 70vw) !important;
 }
+
+/* remove tool icons at the bottom of the sidebar (passwords, extensions, customize).
+   Don't use display: none here, the collapsed sidebar gets its width from these buttons. */
+.wrapper > .buttons-wrapper {
+    visibility: hidden !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    padding-block: 0 !important;
+    pointer-events: none !important;
+}
