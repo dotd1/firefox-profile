@@ -7,6 +7,11 @@ Compact, centered address bar that shows only the hostname (`claude.ai` instead 
 Works on Windows with SkyKakapo or any Firefox-based browser that supports
 [fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig).
 
+## Extensions
+
+The extensions I use are in this collection:
+<https://addons.mozilla.org/en-US/firefox/collections/20210016/base/>
+
 ## Contents
 
 ```
@@ -48,18 +53,20 @@ profile/
 | `-BrowserPath` | Folder containing the browser `.exe`. Default: `%LOCALAPPDATA%\SkyKakapo\current` |
 | `-SkipAutoconfig` | Only copy CSS, scripts and `user.js` (no loader install) |
 | `-SkipUserJs` | Do not touch your existing `user.js` |
+| `-BrowserOnly` | Only put fx-autoconfig's `config.js` and `defaults\pref\config-prefs.js` back into the browser folder. The profile is not touched and not needed. |
 
 The script backs up your existing `chrome` folder and `user.js` into
 `<profile>\customization-backup-<timestamp>` before overwriting anything.
 
-fx-autoconfig is downloaded from GitHub during install (or placed by you in
-`vendor\fx-autoconfig`, which must contain `program\` and `profile\`).
+fx-autoconfig is downloaded from GitHub during install, pinned to commit `dfdab56` (version 0.10.16) so an
+upstream change can't break the scripts. You can also place it yourself in `vendor\fx-autoconfig`, which must
+contain `program\` and `profile\`.
 
 ## After a browser update
 
 Updates that replace the whole browser folder remove `config.js` and
-`defaults\pref\config-prefs.js`. Run `install.ps1 -ProfilePath ...` again, or copy those
-two files over from the old folder.
+`defaults\pref\config-prefs.js`. Run `.\install.ps1 -BrowserOnly` to put them back (your profile is not
+touched). gamer11's `Update-SkyKakapo.ps1` carries them over to the new version by itself.
 
 ## Back up your own changes
 

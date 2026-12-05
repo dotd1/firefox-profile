@@ -17,6 +17,8 @@
   .\install.ps1 -ProfilePath "..." -BrowserPath "$env:LOCALAPPDATA\SkyKakapo\current"
   .\install.ps1 -ProfilePath "..." -SkipAutoconfig     # CSS + user.js only
   .\install.ps1 -ProfilePath "..." -ReplaceUserJs      # overwrite user.js instead of merging
+  .\install.ps1 -BrowserOnly                          # only put fx-autoconfig back into the browser folder
+                                                       # (after a browser update; the profile is not touched)
 #>
 [CmdletBinding()]
 param(
@@ -24,32 +26,40 @@ param(
     [string]$BrowserPath = (Join-Path $env:LOCALAPPDATA 'SkyKakapo\current'),
     [switch]$SkipAutoconfig,
     [switch]$SkipUserJs,
-    [switch]$ReplaceUserJs
+    [switch]$ReplaceUserJs,
+    [switch]$BrowserOnly   # only config.js + defaults\pref\config-prefs.js into the browser folder
 )
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $Repo = $PSScriptRoot
-$AutoconfigZipUrl = 'https://github.com/MrOtherGuy/fx-autoconfig/archive/refs/heads/master.zip'
+# Pinned, so a change upstream can't break the scripts. This commit is fx-autoconfig 0.10.16.
+$AutoconfigRef    = 'dfdab5684faffc112b76ccb1d8cab7f75da0102c'
+$AutoconfigZipUrl = "https://github.com/MrOtherGuy/fx-autoconfig/archive/$AutoconfigRef.zip"
+$ExtensionsUrl    = 'https://addons.mozilla.org/en-US/firefox/collections/20210016/base/'
 
 function Clean-Path([string]$p) {
     if (-not $p) { return '' }
     return $p.Trim().Trim('"').Trim("'").TrimEnd('\')
 }
 
-# --- 1. Profile path -------------------------------------------------------
-if (-not $ProfilePath) {
-    Write-Host 'Find it in the browser: about:support -> Profile Folder'
-    $ProfilePath = Read-Host 'Profile folder path'
-}
-$ProfilePath = Clean-Path $ProfilePath
-if (-not (Test-Path $ProfilePath -PathType Container)) {
-    throw "Profile folder not found: $ProfilePath"
-}
-if (-not (Test-Path (Join-Path $ProfilePath 'prefs.js'))) {
-    $a = Read-Host 'No prefs.js in this folder, it may not be a profile. Continue? (y/N)'
-    if ($a -notmatch '^[yY]') { return }
+if ($BrowserOnly) { $SkipAutoconfig = $false }
+
+# --- 1. Profile path (not needed with -BrowserOnly) ------------------------
+if (-not $BrowserOnly) {
+    if (-not $ProfilePath) {
+        Write-Host 'Find it in the browser: about:support -> Profile Folder'
+        $ProfilePath = Read-Host 'Profile folder path'
+    }
+    $ProfilePath = Clean-Path $ProfilePath
+    if (-not (Test-Path $ProfilePath -PathType Container)) {
+        throw "Profile folder not found: $ProfilePath"
+    }
+    if (-not (Test-Path (Join-Path $ProfilePath 'prefs.js'))) {
+        $a = Read-Host 'No prefs.js in this folder, it may not be a profile. Continue? (y/N)'
+        if ($a -notmatch '^[yY]') { return }
+    }
 }
 
 # --- 2. Browser path (needed for autoconfig) -------------------------------
@@ -63,10 +73,12 @@ if (-not $SkipAutoconfig) {
 }
 
 # --- 3. Make sure the browser is closed ------------------------------------
-$lock = Join-Path $ProfilePath 'parent.lock'
-if (Test-Path $lock) {
-    try { $fs = [IO.File]::Open($lock, 'Open', 'ReadWrite', 'None'); $fs.Close() }
-    catch { throw 'This profile is in use. Close the browser completely and run again.' }
+if (-not $BrowserOnly) {
+    $lock = Join-Path $ProfilePath 'parent.lock'
+    if (Test-Path $lock) {
+        try { $fs = [IO.File]::Open($lock, 'Open', 'ReadWrite', 'None'); $fs.Close() }
+        catch { throw 'This profile is in use. Close the browser completely and run again.' }
+    }
 }
 if (-not $SkipAutoconfig) {
     $running = Get-Process -ErrorAction SilentlyContinue |
@@ -76,6 +88,7 @@ if (-not $SkipAutoconfig) {
 
 # --- 4. Back up what we are about to overwrite -----------------------------
 $stamp  = Get-Date -Format 'yyyyMMdd-HHmmss'
+if (-not $BrowserOnly) {
 $backup = Join-Path $ProfilePath "customization-backup-$stamp"
 $chrome = Join-Path $ProfilePath 'chrome'
 $userJs = Join-Path $ProfilePath 'user.js'
@@ -112,6 +125,7 @@ if (-not $SkipUserJs -and (Test-Path $srcUserJs)) {
         Write-Host 'Merged prefs into your existing user.js (appended as a managed block).'
     }
 }
+}   # end of the profile steps (skipped with -BrowserOnly)
 
 # --- 6. fx-autoconfig -------------------------------------------------------
 if (-not $SkipAutoconfig) {
@@ -140,12 +154,14 @@ if (-not $SkipAutoconfig) {
         throw "Could not write to $BrowserPath ($($_.Exception.Message)). If it is under Program Files, run PowerShell as Administrator."
     }
 
-    $utilsDst = Join-Path $chrome 'utils'
-    New-Item -ItemType Directory -Force -Path $chrome | Out-Null
-    if (Test-Path $utilsDst) { Remove-Item $utilsDst -Recurse -Force }
-    Copy-Item (Join-Path $ac 'profile\chrome\utils') $utilsDst -Recurse -Force
-    New-Item -ItemType Directory -Force -Path (Join-Path $chrome 'JS') | Out-Null
-    Write-Host 'Installed fx-autoconfig.'
+    if (-not $BrowserOnly) {
+        $utilsDst = Join-Path $chrome 'utils'
+        New-Item -ItemType Directory -Force -Path $chrome | Out-Null
+        if (Test-Path $utilsDst) { Remove-Item $utilsDst -Recurse -Force }
+        Copy-Item (Join-Path $ac 'profile\chrome\utils') $utilsDst -Recurse -Force
+        New-Item -ItemType Directory -Force -Path (Join-Path $chrome 'JS') | Out-Null
+    }
+    Write-Host "Installed fx-autoconfig into $BrowserPath."
 
     if ($tmp) {
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
@@ -154,11 +170,14 @@ if (-not $SkipAutoconfig) {
 }
 
 # --- 7. Startup cache -------------------------------------------------------
-$sc = Join-Path $ProfilePath 'startupCache'
-if (Test-Path $sc) { Remove-Item $sc -Recurse -Force -ErrorAction SilentlyContinue }
+if (-not $BrowserOnly) {
+    $sc = Join-Path $ProfilePath 'startupCache'
+    if (Test-Path $sc) { Remove-Item $sc -Recurse -Force -ErrorAction SilentlyContinue }
+}
 
 Write-Host ''
 Write-Host 'Done. Start the browser, then open about:support and click "Clear startup cache".'
 if (-not $SkipAutoconfig) {
-    Write-Host 'After every browser update, config.js and defaults\pref\config-prefs.js must be present again in the browser folder (re-run this script with -ProfilePath).'
+    Write-Host 'After a browser update, config.js and defaults\pref\config-prefs.js must be in the browser folder again: run .\install.ps1 -BrowserOnly.'
 }
+if (-not $BrowserOnly) { Write-Host "Extensions: $ExtensionsUrl" }
